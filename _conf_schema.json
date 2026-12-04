@@ -1,0 +1,461 @@
+{
+    "enable": {
+        "type": "bool",
+        "description": "总开关",
+        "default": true
+    },
+    "enabled_groups": {
+        "type": "list",
+        "description": "生效的群号白名单（留空 = 所有群生效）",
+        "default": [
+            "1108733485"
+        ]
+    },
+    "enabled_bot_ids": {
+        "type": "list",
+        "description": "生效的 bot QQ 号白名单（留空 = 所有 bot 生效）。三个 bot 共用同一个 AstrBot，靠这里区分是谁在回。",
+        "default": [
+            "3177624799"
+        ]
+    },
+    "triggers": {
+        "type": "list",
+        "description": "触发词列表。群里直接发这些词即可（不需要斜杠前缀）",
+        "default": [
+            "找妈妈"
+        ]
+    },
+    "max_residual": {
+        "type": "int",
+        "description": "触发词之外允许的残留字数。0 = 必须完全一致；1 = 「找妈妈！」「找妈妈啊」可以触发；2 以上容易误触闲聊",
+        "default": 1
+    },
+    "daily_limit": {
+        "type": "int",
+        "description": "每人每天可找次数（默认按 QQ 全局计数，跨群共用一份额度；北京时间跨日重置）。填 0 或负数 = 不限制",
+        "default": 3
+    },
+    "limit_scope": {
+        "type": "string",
+        "description": "次数限制粒度。user = 只按 QQ，同一个人在哪个群都是同一份额度（默认）；group = 按「群 + QQ」，每个群各算各的",
+        "default": "user",
+        "options": [
+            "user",
+            "group"
+        ]
+    },
+    "recent_avoid": {
+        "type": "int",
+        "description": "抽签时避开该用户最近 N 次抽到过的人，避免连续重复。0 = 不避让",
+        "default": 5
+    },
+    "reply_template": {
+        "type": "text",
+        "description": "命中后的回复模板。可用占位符：{nickname} {mom} {band} {role} {remain} {limit} {qq} {image}。{image} 是配图位置，不写则默认放在最前面",
+        "default": "{nickname}，你今天的妈妈是{mom}，小宝宝要乖乖听她的话哦~（来自乐队：{band}，饰演角色：{role}）\n今日剩余次数：{remain}次"
+    },
+    "no_quota_template": {
+        "type": "text",
+        "description": "次数用完时的回复模板。可用占位符：{nickname} {limit} {used}",
+        "default": "{nickname}，今天的 {limit} 次已经用完啦，明天再来找妈妈哦~"
+    },
+    "image_enable": {
+        "type": "bool",
+        "description": "是否给回复配图。关闭时纯文字；开启后按声优名去 image_dir 找图，找不到就自动退回纯文字",
+        "default": false
+    },
+    "egg_chance": {
+        "type": "float",
+        "description": "彩蛋命中概率（0~1）。彩蛋不进普通池，只能靠这个概率单独命中；0 = 关闭彩蛋。注意：要让它比「抽到某一位声优」更稀有，必须小于 1/(人数+1)（50 人时约 0.0196），当前部署用 0.002（1/500）",
+        "default": 0.002
+    },
+    "egg_daily_max": {
+        "type": "int",
+        "description": "每人每天最多触发几次彩蛋。0 = 关闭彩蛋。彩蛋不消耗普通抽签次数",
+        "default": 1
+    },
+    "egg_template": {
+        "type": "text",
+        "description": "彩蛋回复模板。占位符同 reply_template：{nickname} {mom} {band} {role} {remain} {limit} {qq} {image} {song}。注意：moms.json 里某条彩蛋自己写了 egg_template 时，优先用条目里那条",
+        "default": "🎉 彩蛋！{nickname} 抽到了隐藏款——{mom}！（来自：{band}，饰演角色：{role}）\n这次的缘分不扣次数哦~ 今日剩余次数：{remain}次"
+    },
+    "egg_song_enable": {
+        "type": "bool",
+        "description": "彩蛋联动点歌：moms.json 里彩蛋条目填了 song（歌名）时，抽中后自动调 astrbot_plugin_music 点这首歌。点歌插件没装或失败只记日志，不影响彩蛋消息",
+        "default": true
+    },
+    "egg_song_platform": {
+        "type": "string",
+        "description": "彩蛋点歌用哪个音源，填「网易点歌」「QQ点歌」等；留空 = 用点歌插件的默认播放器",
+        "default": ""
+    },
+    "egg_song_gap": {
+        "type": "float",
+        "description": "彩蛋文案发出后等几秒再发歌（让两条消息有先后感，0 = 立刻发）",
+        "default": 1.0
+    },
+    "egg_song_timeout": {
+        "type": "int",
+        "description": "点歌整体超时秒数（搜索 + 上传音频），超时即放弃，不阻塞后续抽签",
+        "default": 40
+    },
+    "image_dir": {
+        "type": "string",
+        "description": "图包目录（容器内绝对路径）。文件名用声优名，如 寺川爱美.jpg / 大桥彩香.png；支持 png/jpg/jpeg/webp/gif",
+        "default": "/AstrBot/data/plugin_data/astrbot_plugin_find_mom/images"
+    },
+    "pool_file": {
+        "type": "string",
+        "description": "自定义妈妈池 JSON 路径（容器内绝对路径）。留空则用插件自带的 moms.json。格式：[{\"band\":\"乐队\",\"va\":\"声优\",\"role\":\"饰演角色\"}]",
+        "default": ""
+    },
+    "ignore_bot_qq": {
+        "type": "list",
+        "description": "不响应这些 QQ 号发出的触发词（防止别的 bot 复读时互相触发）",
+        "default": []
+    },
+    "log_hits": {
+        "type": "bool",
+        "description": "每次命中都打一条 INFO 日志，便于排查",
+        "default": true
+    },
+    "stats_enable": {
+        "type": "bool",
+        "description": "是否启用「妈妈统计」指令（查自己累计抽到过多少位不同的妈妈，按 QQ 跨群合并统计）",
+        "default": true
+    },
+    "stats_triggers": {
+        "type": "list",
+        "description": "统计指令的触发词。群里直接发，不需要斜杠前缀；命中后不消耗抽签次数",
+        "default": [
+            "妈妈统计",
+            "我的妈妈统计",
+            "妈妈数量"
+        ]
+    },
+    "stats_header": {
+        "type": "text",
+        "description": "统计首行模板。占位符：{nickname} {total} {qq}",
+        "default": "{nickname}，迄今为止你总共找了{total}位妈妈了哦"
+    },
+    "stats_line": {
+        "type": "text",
+        "description": "每个乐队一行。占位符：{band} {count}（只报人数，不会出现声优名）",
+        "default": "{band} {count}位"
+    },
+    "stats_egg": {
+        "type": "text",
+        "description": "隐藏款（彩蛋）那一行。只在抽到过隐藏妈妈时才显示。占位符：{count}/{times}=累计抽中次数，{which}=抽到过几位",
+        "default": "隐藏妈妈：找到{count}次"
+    },
+    "stats_top": {
+        "type": "text",
+        "description": "「次数最多的妈妈」那一行。占位符：{top}（声优名）{count}（累计次数）。留空 = 不显示",
+        "default": "你找到次数最多的妈妈是{top}，累计{count}次，好好珍惜喔~"
+    },
+    "stats_top_min": {
+        "type": "int",
+        "description": "最高次数达到多少才显示上一行。1 = 只要有记录就显示；2 = 只有重复抽到过才显示",
+        "default": 1
+    },
+    "stats_top_include_egg": {
+        "type": "bool",
+        "description": "彩蛋（隐藏款）是否参与「次数最多的妈妈」排名。关 = 只从普通妈妈里选，避免剧透隐藏款",
+        "default": false
+    },
+    "stats_show_egg": {
+        "type": "bool",
+        "description": "统计里是否允许出现「隐藏妈妈」那一行。关闭后即使抽到过隐藏款也不显示",
+        "default": true
+    },
+    "stats_all_done": {
+        "type": "text",
+        "description": "池内所有妈妈都抽到过之后，统计结尾追加的一句祝贺。留空 = 不显示",
+        "default": "🎉 恭喜你已经找到了全部妈妈！"
+    },
+    "stats_empty": {
+        "type": "text",
+        "description": "还没抽过任何妈妈时的回复。占位符：{nickname} {qq}",
+        "default": "{nickname}，你还没有找过妈妈哦，发「找妈妈」试试吧~"
+    },
+    "eat_enable": {
+        "type": "bool",
+        "description": "「吃什么」功能开关（独立于找妈妈）",
+        "default": true
+    },
+    "eat_enabled_groups": {
+        "type": "list",
+        "description": "「吃什么」生效的群号白名单（留空 = 所有群生效）。与找妈妈的白名单各自独立，互不影响",
+        "default": [
+            "1108733485"
+        ]
+    },
+    "eat_enabled_bot_ids": {
+        "type": "list",
+        "description": "「吃什么」允许回应的 bot QQ 白名单（留空 = 所有 bot 都可以）",
+        "default": []
+    },
+    "eat_triggers": {
+        "type": "list",
+        "description": "「吃什么」触发词，群里直接发，不需要斜杠前缀",
+        "default": [
+            "吃什么"
+        ]
+    },
+    "eat_daily_limit": {
+        "type": "int",
+        "description": "每人每天可问几次吃什么。填 0 或负数 = 不限次数（默认不限）",
+        "default": 0
+    },
+    "eat_egg_chance": {
+        "type": "float",
+        "description": "「吃什么」彩蛋概率（0~1）。彩蛋是火锅、必胜客、海底捞这类大餐，默认 0.01（1%）",
+        "default": 0.01
+    },
+    "eat_egg_daily_max": {
+        "type": "int",
+        "description": "每人每天最多触发几次吃什么彩蛋。0 = 不限制",
+        "default": 0
+    },
+    "eat_recent_avoid": {
+        "type": "int",
+        "description": "抽菜时避开该用户最近 N 次抽到的菜，避免连着重复。0 = 不避让",
+        "default": 3
+    },
+    "eat_reply_template": {
+        "type": "text",
+        "description": "普通抽菜模板。占位符：{nickname} {dish} {desc} {remain} {limit} {qq} {image}（{image} 为配图位置，不写则默认放最前面）",
+        "default": "{image}{nickname}，今天就吃{dish}吧！{desc}"
+    },
+    "eat_egg_template": {
+        "type": "text",
+        "description": "彩蛋模板。占位符：{nickname} {dish} {line} {remain} {limit} {qq} {image}；{line} 来自 foods.json 里该彩蛋的鼓励语",
+        "default": "🎉 彩蛋！{nickname}，{line}\n{dish} 这种外卖是送不到的，出门去吃吧~"
+    },
+    "eat_no_quota_template": {
+        "type": "text",
+        "description": "吃什么次数用完时的回复。占位符：{nickname} {limit} {used}",
+        "default": "{nickname}，今天的 {limit} 次已经用完啦，明天再想吃啥吧~"
+    },
+    "eat_image_enable": {
+        "type": "bool",
+        "description": "吃什么是否配图。关闭或找不到图时只发文字，不会报错",
+        "default": true
+    },
+    "eat_image_dir": {
+        "type": "string",
+        "description": "菜品图目录（容器内绝对路径）。文件名用菜名，如 黄焖鸡米饭.jpg",
+        "default": "/AstrBot/data/plugin_data/astrbot_plugin_find_mom/food_images"
+    },
+    "eat_pool_file": {
+        "type": "string",
+        "description": "自定义菜单 JSON 路径（容器内绝对路径）。留空则用插件自带的 foods.json。格式：[{\"name\":\"菜名\",\"desc\":\"推荐语\",\"kind\":\"normal或egg\",\"line\":\"彩蛋鼓励语\"}]",
+        "default": ""
+    },
+    "wife_enable": {
+        "type": "bool",
+        "description": "【抽老婆】总开关",
+        "default": true
+    },
+    "wife_enabled_groups": {
+        "type": "list",
+        "description": "【抽老婆】生效的群号白名单（留空 = 所有群生效）。原版插件没有任何闸门、会在所有群响应，这里必须填",
+        "default": []
+    },
+    "wife_enabled_bot_ids": {
+        "type": "list",
+        "description": "【抽老婆】生效的 bot QQ 号白名单（留空 = 所有 bot 生效）。三个 bot 共用同一个 AstrBot，靠这里区分是谁在回",
+        "default": [
+            "2587837206",
+            "3177624799",
+            "3698835164"
+        ]
+    },
+    "wife_triggers": {
+        "type": "list",
+        "description": "【抽老婆】抽老婆的触发词。默认「抽二次元老婆」，刻意避开群里其他 bot 的「抽老婆」。匹配用前缀，发「抽老婆」不会命中本插件",
+        "default": [
+            "抽二次元老婆"
+        ]
+    },
+    "wife_search_enable": {
+        "type": "bool",
+        "description": "【抽老婆】是否启用「查老婆」。支持 @ 别人查对方的老婆，不加 @ 查自己",
+        "default": true
+    },
+    "wife_search_triggers": {
+        "type": "list",
+        "description": "【抽老婆】查老婆的触发词。默认「查二次元老婆」——和抽卡触发词保持一致，避免与群里其他 bot 的「查老婆」双回",
+        "default": [
+            "查二次元老婆"
+        ]
+    },
+    "wife_max_residual": {
+        "type": "int",
+        "description": "【抽老婆】触发词之外允许的残留字数。0 = 必须完全一致；1 = 「抽二次元老婆！」可以触发；2 以上容易误触闲聊",
+        "default": 1
+    },
+    "wife_daily_limit": {
+        "type": "int",
+        "description": "【抽老婆】每人每天可抽次数（默认按 QQ 全局计数，跨群共用一份额度；北京时间跨日重置），和找妈妈一致。填 0 或负数 = 不限制",
+        "default": 3
+    },
+    "wife_limit_scope": {
+        "type": "string",
+        "description": "【抽老婆】次数限制粒度。user = 只按 QQ，同一个人在哪个群都是同一份额度（默认）；group = 按「群 + QQ」，每个群各算各的",
+        "default": "user",
+        "options": [
+            "user",
+            "group"
+        ]
+    },
+    "wife_egg_works": {
+        "type": "list",
+        "description": "【抽老婆】彩蛋作品名（图库清单里的作品字段，逐个精确匹配）。默认 BanG Dream，即邦邦角色作为彩蛋",
+        "default": [
+            "BanG Dream"
+        ]
+    },
+    "wife_egg_weight": {
+        "type": "float",
+        "description": "【抽老婆】彩蛋角色的抽签权重。普通角色权重固定 1.0，填 0.5 即「彩蛋单个角色的概率是普通角色的一半」；填 1.0 = 完全等概率；填 0 = 抽不到彩蛋",
+        "default": 0.5
+    },
+    "wife_egg_free": {
+        "type": "bool",
+        "description": "【抽老婆】抽中彩蛋是否不消耗当日次数。和找妈妈一致，默认不消耗",
+        "default": true
+    },
+    "wife_reply_template": {
+        "type": "text",
+        "description": "【抽老婆】普通抽中的回复模板。占位符：{nickname} {chara} {source} {band} {remain} {limit} {used} {qq} {total}",
+        "default": "{nickname}，你今天的老婆是来自《{source}》的{chara}，请好好珍惜哦~\n今日剩余次数：{remain}次"
+    },
+    "wife_egg_template": {
+        "type": "text",
+        "description": "【抽老婆】彩蛋的回复模板（特殊播报）。占位符同上，另有 {band_hint}（已知乐队时展开为「「Roselia」的成员亲自来赴约，」，未知则为空字符串）",
+        "default": "✨ 邦邦彩蛋！{nickname}，你今天的老婆是来自《{source}》的{chara}！\n{band_hint}这可是要一起开演唱会的缘分，请好好珍惜哦~\n今日剩余次数：{remain}次（本次不扣次数）"
+    },
+    "wife_no_quota_template": {
+        "type": "text",
+        "description": "【抽老婆】次数用完时的回复模板。占位符：{nickname} {limit} {used} {qq}",
+        "default": "{nickname}，今天的 {limit} 次已经用完啦，明天再来抽二次元老婆哦~"
+    },
+    "wife_search_template": {
+        "type": "text",
+        "description": "【抽老婆】查老婆命中的模板。占位符：{owner} {chara} {source} {band} {qq}",
+        "default": "{owner}的老婆是来自《{source}》的{chara}，羡慕吗？"
+    },
+    "wife_search_empty": {
+        "type": "text",
+        "description": "【抽老婆】查老婆时对方今天还没抽过",
+        "default": "没有发现老婆的踪迹，发「抽二次元老婆」抽一个试试吧~"
+    },
+    "wife_stats_enable": {
+        "type": "bool",
+        "description": "【抽老婆】开启老婆统计（累计抽到过多少位不同的老婆，跨天不清零）",
+        "default": true
+    },
+    "wife_stats_triggers": {
+        "type": "list",
+        "description": "【抽老婆】统计指令。发这个词返回累计老婆数与作品分类统计",
+        "default": [
+            "二次元老婆统计"
+        ]
+    },
+    "wife_stats_header": {
+        "type": "text",
+        "description": "【抽老婆】统计首行。占位符：{nickname} {total} {qq}",
+        "default": "{nickname}，迄今为止你总共找了{total}位不同的老婆了哦"
+    },
+    "wife_stats_extra": {
+        "type": "text",
+        "description": "【抽老婆】作品分类那一行。占位符：{work} {count}；留空 = 不显示这一行",
+        "default": "其中属于《{work}》的有{count}位"
+    },
+    "wife_stats_work": {
+        "type": "string",
+        "description": "【抽老婆】统计里单独计数的作品名（按图库作品名精确匹配，忽略空格符号）。留空 = 取彩蛋作品第一项",
+        "default": ""
+    },
+    "wife_stats_inline": {
+        "type": "bool",
+        "description": "【抽老婆】抽卡回复下面是否附带统计块（总位数/IP榜/最常抽到/邦邦）。默认关闭：统计只在发「二次元老婆统计」时才返回",
+        "default": false
+    },
+    "wife_stats_inline_top": {
+        "type": "int",
+        "description": "【抽老婆】统计块里 IP 榜展示前几名。邦邦不参与排名，永远单独一行",
+        "default": 5
+    },
+    "wife_stats_inline_tpl": {
+        "type": "text",
+        "description": "【抽老婆】统计块模板。占位符：{total} 不同老婆数 {draws} 累计抽中次数 {ip_line} IP 榜 {ip_count} IP 种类数 {top_wife} 抽得最多的那位 {top_chara} {top_source} {top_count} {band_label} {band_count} {band_times}",
+        "default": "📊 你已抽到 {total} 位老婆，累计 {draws} 次\nIP 榜：{ip_line}\n最常抽到：{top_wife}\n邦邦：{band_label}{band_count} 位"
+    },
+    "wife_stats_empty": {
+        "type": "text",
+        "description": "【抽老婆】没有任何记录时的回复。占位符：{nickname} {trigger} {qq}",
+        "default": "{nickname}，你还没有抽到过老婆哦，发「{trigger}」试试吧~"
+    },
+    "wife_image_base_url": {
+        "type": "string",
+        "description": "【抽老婆】图库 CDN 前缀。服务器实测 cdn.jsdmirror.com 可用，raw.githubusercontent.com 被墙，别改回 raw",
+        "default": "https://cdn.jsdmirror.com/gh/monbed/wife@main"
+    },
+    "wife_image_mirrors": {
+        "type": "list",
+        "description": "【抽老婆】下载失败时依次轮询的镜像前缀（留空 = 用内置的 jsdmirror / jsdelivr / gcore）。同一个域名只试一次，不做原地重试",
+        "default": []
+    },
+    "wife_thumb_enable": {
+        "type": "bool",
+        "description": "【抽老婆】是否把原图压成缩略图再发。原图单张 1~5MB，不压的话单次抽签要 5~30 秒；压到长边 1280 后约 100~250KB，1~2 秒可发完",
+        "default": false
+    },
+    "wife_thumb_max_edge": {
+        "type": "int",
+        "description": "【抽老婆】缩略图长边像素上限",
+        "default": 1280
+    },
+    "wife_thumb_quality": {
+        "type": "int",
+        "description": "【抽老婆】缩略图 JPEG 质量（50~95，默认 80）",
+        "default": 80
+    },
+    "wife_prefetch_enable": {
+        "type": "bool",
+        "description": "【抽老婆】启动后后台把整池图（约 2700 张）抓下来压成缩略图，之后抽签 100% 本地命中。只跑一轮，不阻塞收发消息",
+        "default": true
+    },
+    "wife_prefetch_concurrency": {
+        "type": "int",
+        "description": "【抽老婆】预热并发的下载数（1~16，默认 6）。调大会占带宽",
+        "default": 6
+    },
+    "wife_image_list_url": {
+        "type": "string",
+        "description": "【抽老婆】图库清单地址（一行一个「目录/作品!角色.ext」）",
+        "default": "https://animewife.dpdns.org/list.txt"
+    },
+    "wife_pool_file": {
+        "type": "string",
+        "description": "【抽老婆】本地池子文件（容器内绝对路径），一行一个条目。留空 = 用线上清单 + 本地缓存",
+        "default": ""
+    },
+    "wife_ignore_bot_qq": {
+        "type": "list",
+        "description": "【抽老婆】不响应这些 QQ 号发出的触发词（防止别的 bot 复读时互相触发）",
+        "default": []
+    },
+    "wife_log_hits": {
+        "type": "bool",
+        "description": "【抽老婆】每次命中都打一条 INFO 日志，便于排查",
+        "default": true
+    },
+    "wife_data_dir": {
+        "type": "string",
+        "description": "【抽老婆】数据目录（图缓存/次数/统计）。留空 = plugin_data/astrbot_plugin_find_mom/wife；填老 animewife 目录可直接复用 2.5G 图缓存，不用重新下载",
+        "default": ""
+    }
+}

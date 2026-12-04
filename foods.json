@@ -1,0 +1,257 @@
+[
+  {
+    "name": "塔斯汀",
+    "kind": "normal",
+    "desc": "手擀饼皮现烤，中国味汉堡"
+  },
+  {
+    "name": "吉野家",
+    "kind": "normal",
+    "desc": "牛肉饭配温泉蛋，一口满足"
+  },
+  {
+    "name": "赛百味",
+    "kind": "normal",
+    "desc": "现做三明治，菜多不腻"
+  },
+  {
+    "name": "汉堡王",
+    "kind": "normal",
+    "desc": "皇堡管饱，火烤味更足"
+  },
+  {
+    "name": "麦当劳",
+    "kind": "normal",
+    "desc": "巨无霸加薯条，经典不出错"
+  },
+  {
+    "name": "肯德基",
+    "kind": "normal",
+    "desc": "炸鸡配可乐，罪恶但幸福"
+  },
+  {
+    "name": "老乡鸡",
+    "kind": "normal",
+    "desc": "鸡汤泡饭，一碗下肚暖到胃"
+  },
+  {
+    "name": "华莱士",
+    "kind": "normal",
+    "desc": "便宜大碗，快乐到账"
+  },
+  {
+    "name": "牛约堡",
+    "kind": "normal",
+    "desc": "手打牛肉饼现煎，汁水足"
+  },
+  {
+    "name": "正新鸡排",
+    "kind": "normal",
+    "desc": "现炸大鸡排，撒辣椒粉更香"
+  },
+  {
+    "name": "韩式炸鸡",
+    "kind": "normal",
+    "desc": "甜辣带脆，配可乐正好"
+  },
+  {
+    "name": "桥头排骨",
+    "kind": "normal",
+    "desc": "炸得酥脆的排骨，啃着过瘾"
+  },
+  {
+    "name": "香他她煲仔饭",
+    "kind": "normal",
+    "desc": "锅巴焦香，拌开更香"
+  },
+  {
+    "name": "黄焖鸡米饭",
+    "kind": "normal",
+    "desc": "汤汁拌饭，一口一碗"
+  },
+  {
+    "name": "麻辣烫",
+    "kind": "normal",
+    "desc": "自己挑菜，辣度自己定"
+  },
+  {
+    "name": "麻辣拌",
+    "kind": "normal",
+    "desc": "拌到入味，土豆藕片宽粉一锅端"
+  },
+  {
+    "name": "兰州牛肉面",
+    "kind": "normal",
+    "desc": "一清二白三红四绿"
+  },
+  {
+    "name": "沙县小吃",
+    "kind": "normal",
+    "desc": "拌面配蒸饺，省钱又顶饱"
+  },
+  {
+    "name": "螺蛳粉",
+    "kind": "normal",
+    "desc": "闻着上头，吃着上瘾"
+  },
+  {
+    "name": "重庆小面",
+    "kind": "normal",
+    "desc": "麻辣鲜香，嗦一口就精神"
+  },
+  {
+    "name": "老麻抄手",
+    "kind": "normal",
+    "desc": "红油抄手，麻得舒服辣得痛快"
+  },
+  {
+    "name": "猪脚饭",
+    "kind": "normal",
+    "desc": "胶质软糯，卤汁浇饭"
+  },
+  {
+    "name": "烧腊双拼饭",
+    "kind": "normal",
+    "desc": "烧鸭叉烧各来一半"
+  },
+  {
+    "name": "日式咖喱饭",
+    "kind": "normal",
+    "desc": "浓稠咖喱配炸猪排"
+  },
+  {
+    "name": "寿司拼盘",
+    "kind": "normal",
+    "desc": "一口一个，清爽不腻"
+  },
+  {
+    "name": "披萨",
+    "kind": "normal",
+    "desc": "拉丝芝士，趁热吃"
+  },
+  {
+    "name": "汉堡薯条",
+    "kind": "normal",
+    "desc": "经典组合，吃得快"
+  },
+  {
+    "name": "酸菜鱼",
+    "kind": "normal",
+    "desc": "酸辣开胃，鱼片嫩"
+  },
+  {
+    "name": "番茄炒蛋盖饭",
+    "kind": "normal",
+    "desc": "家常天花板，永远不会错"
+  },
+  {
+    "name": "煎饼果子",
+    "kind": "normal",
+    "desc": "加个蛋加根肠，边走边吃"
+  },
+  {
+    "name": "小笼包",
+    "kind": "normal",
+    "desc": "先咬破吸汤，别烫嘴"
+  },
+  {
+    "name": "生煎包",
+    "kind": "normal",
+    "desc": "底脆汁多，趁热咬"
+  },
+  {
+    "name": "水饺",
+    "kind": "normal",
+    "desc": "皮薄馅大，蘸醋更香"
+  },
+  {
+    "name": "桂林米粉",
+    "kind": "normal",
+    "desc": "卤水香，锅烧脆"
+  },
+  {
+    "name": "潮汕牛肉粿条",
+    "kind": "normal",
+    "desc": "清汤鲜甜，牛肉现烫"
+  },
+  {
+    "name": "肉夹馍",
+    "kind": "normal",
+    "desc": "腊汁肉剁碎，馍脆汁浓"
+  },
+  {
+    "name": "手抓饼",
+    "kind": "normal",
+    "desc": "一层层起酥，加蛋加肠"
+  },
+  {
+    "name": "关东煮",
+    "kind": "normal",
+    "desc": "一串一串，汤也好喝"
+  },
+  {
+    "name": "轻食沙拉",
+    "kind": "normal",
+    "desc": "今天清淡点，肠胃谢谢你"
+  },
+  {
+    "name": "石锅拌饭",
+    "kind": "normal",
+    "desc": "拌开锅巴香，辣酱管够"
+  },
+  {
+    "name": "泰式咖喱",
+    "kind": "normal",
+    "desc": "椰香微辣，配米饭绝了"
+  },
+  {
+    "name": "蛋炒饭",
+    "kind": "normal",
+    "desc": "粒粒分明，简单最香"
+  },
+  {
+    "name": "卤肉饭",
+    "kind": "normal",
+    "desc": "肥瘦相间，浇汁拌饭"
+  },
+  {
+    "name": "火锅",
+    "kind": "egg",
+    "line": "今天适合加大餐，鸳鸯锅先点上，毛肚七上八下"
+  },
+  {
+    "name": "自助烤肉",
+    "kind": "egg",
+    "line": "今天适合加大餐，自己烤才过瘾"
+  },
+  {
+    "name": "海鲜大排档",
+    "kind": "egg",
+    "line": "今天适合加大餐，烟火气就得现炒现吃"
+  },
+  {
+    "name": "日式铁板烧",
+    "kind": "egg",
+    "line": "今天适合加大餐，看师傅翻铲子比吃还香"
+  },
+  {
+    "name": "广式早茶",
+    "kind": "egg",
+    "line": "今天适合加大餐，一盅两件慢慢叹"
+  },
+  {
+    "name": "烤鱼堂食",
+    "kind": "egg",
+    "line": "今天适合加大餐，热气腾腾才够味"
+  },
+  {
+    "name": "海底捞",
+    "kind": "egg",
+    "line": "今天适合加大餐，服务员比你还热情"
+  },
+  {
+    "name": "必胜客",
+    "kind": "egg",
+    "line": "今天适合加大餐，铁盘披萨拉丝才过瘾"
+  }
+]

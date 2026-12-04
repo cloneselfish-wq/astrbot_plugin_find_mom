@@ -1,0 +1,11 @@
+name: astrbot_plugin_find_mom
+display_name: 找妈妈 / 吃什么 / 抽二次元老婆
+desc: 三合一群内娱乐插件。发「找妈妈」抽一位 BanG Dream 女声优当今天的妈妈；发「吃什么」抽一道今日外卖（带配图与 1% 大餐彩蛋）；发「抽二次元老婆」从图库抽一位二次元老婆（BanG Dream 角色走彩蛋通道）。三者各自独立开关、群白名单、每日次数，并各有统计指令。
+short_desc: 找妈妈、吃什么、抽二次元老婆，三合一抽签插件
+version: 1.4.1
+author: cloneselfish-wq
+repo: https://github.com/cloneselfish-wq/astrbot_plugin_find_mom
+category: entertainment
+support_platforms:
+  - aiocqhttp
+astrbot_version: ">=4.16,<5"

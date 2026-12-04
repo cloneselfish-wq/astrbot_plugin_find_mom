@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+*.bak
+*.bak_*
+*.bak-*
+.bak-*
+*.log
+.DS_Store
+Thumbs.db
+.venv/
+venv/
+.idea/
+.vscode/
