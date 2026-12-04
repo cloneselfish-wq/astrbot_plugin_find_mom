@@ -22,7 +22,7 @@
 
 ## 安装
 
-在 AstrBot WebUI 的插件市场搜索，或用仓库地址安装：
+在 AstrBot WebUI 的「插件管理 → 安装插件」里粘贴仓库地址安装：
 
 ```
 https://github.com/cloneselfish-wq/astrbot_plugin_find_mom
