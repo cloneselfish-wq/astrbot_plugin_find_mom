@@ -24,9 +24,11 @@ astrbot_plugin_find_mom —— 在群里发「找妈妈」，抽一位 BanG Drea
 - **妈妈统计**：发「妈妈统计」查自己抽到过多少位**不同**的妈妈。按 QQ 聚合、跨群合并、
   跨天不清零，数据落 stats.json。回复只按乐队报人数，绝不出现具体声优名。
 - **吃什么**：发「吃什么」随机抽一道外卖（老乡鸡、黄焖鸡、螺蛳粉……），带配图；
-  5% 概率出彩蛋（火锅、自助烤肉这类「外卖送不到、必须出门吃」的），附一句鼓励语。
-  它是独立功能：自己的群白名单、自己的次数（默认不限）、自己的图目录与菜单文件
-  （foods.json），完全不消耗找妈妈的次数。
+  发「吃什么 烧烤」「吃什么 川菜」可按分类定向抽（菜单条目标签来自 eatdrink 食物库，
+  见 README 致谢）；早餐/深夜时段自动偏向对应分类。大餐（火锅、海底捞这类
+  「外卖送不到、必须出门吃」的）平时也在随机池里按自然比例出现，也可以直接
+  「吃什么 大餐」点名。它是独立功能：自己的群白名单、自己的次数（默认不限）、
+  自己的图目录与菜单文件（foods.json），完全不消耗找妈妈的次数。
 """
 
 from __future__ import annotations
@@ -110,6 +112,30 @@ DEFAULT_EAT_EGG = (
     "{dish} 这种外卖是送不到的，出门去吃吧~"
 )
 DEFAULT_EAT_NO_QUOTA = "{nickname}，今天的 {limit} 次已经用完啦，明天再想吃啥吧~"
+DEFAULT_EAT_NOMATCH = (
+    "菜单里没找到和「{keyword}」相关的，换个说法试试？"
+    "比如「吃什么 烧烤」「吃什么 川菜」「吃什么 清淡」「吃什么 大餐」。"
+)
+DEFAULT_EAT_LATE_REMINDER = "温馨提示：夜深啦，少吃一点、清淡一点更健康哦~"
+# 「吃什么 <关键词>」后面的关键词最长取多少字（按纯文字算）
+_EAT_KW_MAX = 8
+# 句尾语气词：跟着「吃什么」时当成闲聊，走随机而不是关键词
+_EAT_KW_STOP = {"好呢", "好啊", "好呀", "好的", "什么", "啥", "什么呀", "啥呀", "呢"}
+
+
+def _pure_text(text: str) -> str:
+    """只保留中文/字母/数字。"""
+    return _NON_WORD.sub("", text or "")
+
+
+def _eat_meal_slot(hour: int) -> str:
+    """当前小时的用餐时段：breakfast(05-10) / meal(10-22) / late_night(22-05)。"""
+    hour = int(hour) % 24
+    if 5 <= hour < 10:
+        return "breakfast"
+    if 22 <= hour or hour < 5:
+        return "late_night"
+    return "meal"
 
 
 def _pure(text: str) -> str:
@@ -129,7 +155,7 @@ def _render(template: str, values: dict[str, Any]) -> str:
     PLUGIN_NAME,
     "草莓",
     "找妈妈 / 吃什么 / 抽二次元老婆 三合一（各自独立开关、群白名单与次数）",
-    "v1.4.1",
+    "v1.5.0",
 )
 class FindMomPlugin(Star):
     def __init__(self, context: Context, config: dict | None = None):
@@ -260,6 +286,15 @@ class FindMomPlugin(Star):
         self.eat_no_quota_template = str(
             self.config.get("eat_no_quota_template") or DEFAULT_EAT_NO_QUOTA
         )
+        self.eat_nomatch_template = str(
+            self.config.get("eat_nomatch_template") or DEFAULT_EAT_NOMATCH
+        )
+        self.eat_meal_slot_enable = bool(
+            self.config.get("eat_meal_slot_enable", True)
+        )
+        self.eat_late_reminder = str(
+            self.config.get("eat_late_reminder") or DEFAULT_EAT_LATE_REMINDER
+        )
         self.eat_image_enable = bool(self.config.get("eat_image_enable", True))
         self.eat_image_dir = str(self.config.get("eat_image_dir") or "").strip()
         self.eat_pool_file = str(self.config.get("eat_pool_file") or "").strip()
@@ -267,6 +302,8 @@ class FindMomPlugin(Star):
 
         self.pool = self._load_pool()
         self.eat_pool = self._load_eat_pool()
+        self.eat_tag_map: dict[str, list[dict[str, str]]] = {}
+        self._build_eat_tag_map()
         self.state: dict[str, dict[str, Any]] = {}
         self.eat_state: dict[str, dict[str, Any]] = {}
         self.stats: dict[str, dict[str, Any]] = {}
@@ -308,7 +345,7 @@ class FindMomPlugin(Star):
             else "彩蛋关闭"
         )
         logger.info(
-            f"[find_mom] 已加载 v1.4.1：池子 {len(self._normals())} 人（{egg_desc}），"
+            f"[find_mom] 已加载 v1.5.0：池子 {len(self._normals())} 人（{egg_desc}），"
             f"群={sorted(self.enabled_groups) or '不限'}，"
             f"bot={sorted(self.enabled_bot_ids) or '不限'}，"
             f"{quota_desc}，触发词={self.triggers}，"
@@ -316,8 +353,8 @@ class FindMomPlugin(Star):
             f"/已记录 {len(self.stats)} 人，"
             f"吃什么="
             + (
-                f"开({len(self.eat_pool)}菜/{len(self._eat_eggs())}彩蛋/"
-                f"{round(self.eat_egg_chance * 100, 2):g}%/群{sorted(self.eat_groups) or '不限'})"
+                f"开({len(self.eat_pool)}菜/{len(self._eat_eggs())}大餐/"
+                f"{len(self.eat_tag_map)}标签/群{sorted(self.eat_groups) or '不限'})"
                 if self.eat_enable and self.eat_pool
                 else "关"
             )
@@ -404,12 +441,24 @@ class FindMomPlugin(Star):
                     is_egg = str(row.get("kind") or "").lower() == "egg" or bool(
                         row.get("egg")
                     )
+                    raw_tags = row.get("tags")
+                    if isinstance(raw_tags, str):
+                        raw_tags = re.split(r"[,，、\s]+", raw_tags)
+                    tags: list[str] = []
+                    if isinstance(raw_tags, (list, tuple)):
+                        for t in raw_tags:
+                            t = str(t).strip()
+                            if t and t not in tags:
+                                tags.append(t)
+                    if is_egg and "大餐" not in tags:
+                        tags.append("大餐")
                     items.append(
                         {
                             "name": name,
                             "kind": "egg" if is_egg else "normal",
                             "desc": str(row.get("desc") or "").strip(),
                             "line": str(row.get("line") or "").strip(),
+                            "tags": tags,
                         }
                     )
             if items:
@@ -771,36 +820,110 @@ class FindMomPlugin(Star):
 
     # ---------------- 吃什么 ----------------
 
-    def _eat_normals(self) -> list[dict[str, str]]:
+    def _eat_normals(self) -> list[dict[str, Any]]:
         return [d for d in self.eat_pool if d.get("kind") != "egg"]
 
-    def _eat_eggs(self) -> list[dict[str, str]]:
+    def _eat_eggs(self) -> list[dict[str, Any]]:
         return [d for d in self.eat_pool if d.get("kind") == "egg"]
 
-    def _pick_dish(self, recent: list[str]) -> dict[str, str]:
-        base = self._eat_normals() or list(self.eat_pool)
-        avoid = set(recent[-self.eat_recent_avoid :]) if self.eat_recent_avoid else set()
-        candidates = [d for d in base if d["name"] not in avoid]
-        return random.choice(candidates or base)
+    def _build_eat_tag_map(self) -> None:
+        """{分类标签: [菜品, ...]}，去重保序。"""
+        tag_map: dict[str, list[dict[str, Any]]] = {}
+        for dish in self.eat_pool:
+            for tag in dish.get("tags") or []:
+                tag_map.setdefault(tag, []).append(dish)
+        self.eat_tag_map = tag_map
 
-    def _roll_eat_egg(self, record: dict[str, Any]) -> dict[str, str] | None:
-        """彩蛋判定：概率命中，且（若设了上限）当天未超。上限填 0 = 不限。"""
-        eggs = self._eat_eggs()
-        if not eggs or self.eat_egg_chance <= 0:
+    def _eat_search(self, keyword: str) -> tuple[list[dict[str, Any]], str]:
+        """按关键词找菜：先精确分类 → 分类模糊 → 菜名包含。
+
+        返回 (候选列表, 命中方式)；命中方式："tag" / "tag_fuzzy" / "name" / ""。
+        """
+        kw = _pure(keyword)
+        if not kw:
+            return [], ""
+        if kw in self.eat_tag_map:
+            return list(self.eat_tag_map[kw]), "tag"
+        fuzzy: list[dict[str, Any]] = []
+        for tag, dishes in self.eat_tag_map.items():
+            if kw in tag or tag in kw:
+                for d in dishes:
+                    if d not in fuzzy:
+                        fuzzy.append(d)
+        if fuzzy:
+            return fuzzy, "tag_fuzzy"
+        by_name = [d for d in self.eat_pool if kw in d["name"]]
+        if by_name:
+            return by_name, "name"
+        return [], ""
+
+    def _pick_dish(
+        self,
+        recent: list[str],
+        pool: list[dict[str, Any]] | None = None,
+        slot: str = "meal",
+    ) -> dict[str, Any]:
+        """从池子里抽一道，避开最近吃过的。
+
+        - 指定了 pool（按关键词/分类点抽）时不再做时段偏好；
+        - 随机抽且开了时段策略时：早餐时段优先「早餐」标签，深夜优先「清淡」「汤品」；
+        - 若偏好分类里全是最近吃过的，退回原本的池子，不会抽不出东西。
+        """
+        base = list(pool) if pool else list(self.eat_pool)
+        avoid = set(recent[-self.eat_recent_avoid :]) if self.eat_recent_avoid else set()
+
+        def _without_recent(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+            kept = [d for d in items if d["name"] not in avoid]
+            return kept or items
+
+        if pool is None and self.eat_meal_slot_enable:
+            if slot == "breakfast":
+                prefs = ("早餐",)
+            elif slot == "late_night":
+                prefs = ("清淡", "汤品")
+            else:
+                prefs = ()
+            if prefs:
+                narrowed = [
+                    d
+                    for d in base
+                    if d.get("kind") != "egg"
+                    and any(t in (d.get("tags") or []) for t in prefs)
+                ]
+                if narrowed:
+                    base = narrowed
+        candidates = _without_recent(base)
+        return random.choice(candidates)
+
+    @staticmethod
+    def _eat_slot_now() -> str:
+        return _eat_meal_slot(datetime.now(BEIJING).hour)
+
+    def _match_eat(self, raw_text: str) -> tuple[str, str] | None:
+        """「吃什么」专用匹配：返回 (触发词, 关键词)；关键词为空表示随机抽。
+
+        和 _match_any 的区别：允许「吃什么 + 关键词」（如「吃什么 烧烤」），
+        关键词交给 _eat_search 去认；认不出来再决定是提示还是忽略。
+        """
+        text = _pure(raw_text)
+        if not text:
             return None
-        if (
-            self.eat_egg_daily_max > 0
-            and int(record.get("egg_used") or 0) >= self.eat_egg_daily_max
-        ):
-            return None
-        if random.random() >= self.eat_egg_chance:
-            return None
-        recent = record.get("recent")
-        recent = [str(x) for x in recent] if isinstance(recent, list) else []
-        egg_names = {e["name"] for e in eggs}
-        last_egg = next((x for x in reversed(recent) if x in egg_names), None)
-        candidates = [e for e in eggs if e["name"] != last_egg]
-        return random.choice(candidates or eggs)
+        for trigger in self.eat_triggers:
+            key = _pure(trigger)
+            if not key:
+                continue
+            if text == key:
+                return trigger, ""
+            if text.startswith(key):
+                rest = text[len(key) :]
+                if len(rest) <= self.max_residual:
+                    return trigger, ""
+                if _EAT_KW_MAX >= len(rest) > self.max_residual:
+                    return trigger, rest
+                continue
+            if text.endswith(key) and len(text) - len(key) <= self.max_residual:
+                return trigger, ""
+        return None
 
     def _find_image(self, mom: str) -> Path | None:
         """找妈妈的配图入口。"""
@@ -957,14 +1080,13 @@ class FindMomPlugin(Star):
             # 吃什么：独立功能，自己的群白名单、次数、菜单；不消耗找妈妈次数。
             # 必须排在下面的 enable / _in_scope 之前 —— 否则「只开了吃什么」的群
             # 会因为不在找妈妈的群白名单里而被直接拦掉。
-            if (
-                self.eat_enable
-                and self.eat_pool
-                and self._eat_in_scope(event)
-                and self._match_any(plain, self.eat_triggers)
-            ):
-                await self._handle_eat(event, gid, sender_id, nickname)
-                return
+            if self.eat_enable and self.eat_pool and self._eat_in_scope(event):
+                eat_hit = self._match_eat(plain)
+                if eat_hit is not None:
+                    await self._handle_eat(
+                        event, gid, sender_id, nickname, keyword=eat_hit[1]
+                    )
+                    return
 
             if not self.enable or not self.pool:
                 return
@@ -1092,14 +1214,43 @@ class FindMomPlugin(Star):
             logger.error(f"[find_mom] on_group_message 异常：{e}", exc_info=True)
 
     async def _handle_eat(
-        self, event: AstrMessageEvent, gid: str, sender_id: str, nickname: str
+        self,
+        event: AstrMessageEvent,
+        gid: str,
+        sender_id: str,
+        nickname: str,
+        keyword: str = "",
     ) -> None:
-        """「吃什么」主流程：抽菜 → 配图 → 直发。"""
+        """「吃什么」主流程：认关键词(分类/菜名) → 抽菜 → 配图 → 直发。"""
         today = self._today()
         key = sender_id or f"{gid}:anon"
-        dish: dict[str, str] | None = None
-        is_egg = False
-        text = ""
+        slot = self._eat_slot_now()
+        kw = _pure(keyword)
+        pool: list[dict[str, Any]] | None = None
+
+        # 关键词：优先当分类/菜名去认；认不出来给提示（太长的句子视为闲聊不回应）
+        if kw and kw not in _EAT_KW_STOP:
+            found, how = self._eat_search(kw)
+            if found:
+                pool = found
+            else:
+                if len(kw) <= 6:
+                    text = _render(
+                        self.eat_nomatch_template,
+                        {
+                            "nickname": nickname,
+                            "keyword": kw,
+                            "limit": self.eat_daily_limit,
+                            "qq": sender_id,
+                        },
+                    )
+                    await self._send_and_stop(event, self._build_chain(text, None))
+                    if self.log_hits:
+                        logger.info(
+                            f"[find_mom] 吃什么无匹配 group={gid} sender={sender_id} kw={kw}"
+                        )
+                return
+        is_random = pool is None
 
         async with self._lock:
             record = self.eat_state.get(key)
@@ -1123,13 +1274,11 @@ class FindMomPlugin(Star):
             recent = record.get("recent")
             recent = [str(x) for x in recent] if isinstance(recent, list) else []
 
-            egg = self._roll_eat_egg(record)
-            if egg is not None:
-                dish = egg
-                is_egg = True
+            dish = self._pick_dish(recent, pool=pool, slot=slot)
+            is_egg = dish.get("kind") == "egg"
+            if is_egg:
                 record["egg_used"] = int(record.get("egg_used") or 0) + 1
             else:
-                dish = self._pick_dish(recent)
                 record["used"] = used + 1
             record["recent"] = (recent + [dish["name"]])[-20:]
             self.eat_state[key] = record
@@ -1151,8 +1300,18 @@ class FindMomPlugin(Star):
                     "remain": remain,
                     "limit": self.eat_daily_limit,
                     "qq": sender_id,
+                    "keyword": kw,
                 },
             )
+            if (
+                is_random
+                and not is_egg
+                and self.eat_meal_slot_enable
+                and slot == "late_night"
+                and self.eat_late_reminder
+                and self.eat_late_reminder not in text
+            ):
+                text = f"{text}\n{self.eat_late_reminder}"
 
         if "{image}" in text:
             text = text.replace("{image}", IMG_TOKEN)
@@ -1163,10 +1322,10 @@ class FindMomPlugin(Star):
         await self._send_and_stop(event, chain)
 
         if self.log_hits:
-            tag = "吃什么彩蛋" if is_egg else "吃什么"
+            tag = "吃什么大餐" if is_egg else "吃什么"
             logger.info(
                 f"[find_mom] {tag} group={gid} sender={sender_id} "
-                f"dish={dish['name']} remain={remain}"
+                f"dish={dish['name']} kw={kw or '-'} slot={slot} remain={remain}"
             )
 
     async def _send_and_stop(self, event: AstrMessageEvent, chain: list[Any]) -> None:

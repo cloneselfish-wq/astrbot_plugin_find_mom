@@ -8,7 +8,7 @@
 | 功能 | 触发词 | 说明 |
 |---|---|---|
 | 找妈妈 | `找妈妈` | 抽一位 BanG Dream 女声优当今天的妈妈（乐队 + 饰演角色 + 配图） |
-| 吃什么 | `吃什么` | 抽一道今日外卖（带配图，1% 出「出门吃大餐」彩蛋） |
+| 吃什么 | `吃什么` | 从 364 道菜单里抽一道今日外卖（带配图）；支持 `吃什么 烧烤` 按分类定向抽、`吃什么 大餐` 点名大餐 |
 | 抽二次元老婆 | `抽二次元老婆` | 从远程图库抽一位二次元老婆，BanG Dream 角色走彩蛋通道 |
 
 ```
@@ -116,17 +116,25 @@ docker logs -t astrbot 2>&1 | python3 tools/backfill_stats.py > stats.json
 
 ## 吃什么
 
-发 `吃什么`（或「吃什么呀」）随机抽一道外卖，带图 + 一句推荐语。
+发 `吃什么`（或「吃什么呀」）随机抽一道外卖，带图 + 一句推荐语。菜单和标签体系参考了
+[astrbot_plugin_eatdrink](https://github.com/Newbie-L/astrbot_plugin_eatdrink)（AGPL-3.0）。
 
-- 菜单在 `foods.json`，默认 51 道（43 道常点 + 8 道彩蛋）。
-- `kind: egg` 的条目只走 1% 彩蛋通道（火锅 / 海底捞 / 必胜客 / 自助烤肉这类「出门吃的大餐」），普通抽签永远抽不到。
+- 菜单在 `foods.json`，共 **364 道**：356 道正餐（eatdrink 食物库 331 道 + 自带外卖品牌菜）+ 8 道大餐。
+  每道菜带 `tags` 分类标签（主食 / 一人食 / 川菜 / 烧烤 / 早餐 / 清淡 / 汤品……共 69 个）。
+- **按分类/菜名定向抽**：`吃什么 烧烤`、`吃什么 川菜`、`吃什么 清淡`、`吃什么 海底捞`。
+  匹配顺序：标签完全一致 → 标签模糊包含 → 菜名包含；都没有时回一句提示（不改随机抽）。
+- **时段策略**（`eat_meal_slot_enable`，默认开）：05:00–09:59 随机抽优先「早餐」类；
+  22:00–04:59 优先「清淡 / 汤品」并在句尾加一句深夜提醒。按关键词点抽不受时段影响。
+- **大餐**（`kind: egg`，火锅 / 海底捞 / 必胜客 / 自助烤肉这类「出门吃的大餐」）：
+  平时就在随机池里按自然比例出现（8 / 364 ≈ 2.2%），也可以用 `吃什么 大餐` 点名；
+  抽中走大餐模板（`eat_egg_template`），且不消耗普通次数。
 - 图放在 `plugin_data/astrbot_plugin_find_mom/food_images/`，文件名 = 菜名，如 `黄焖鸡米饭.jpg`；缺图自动退纯文字。
 - 次数默认不限（`eat_daily_limit: 0`），独立计数，不吃找妈妈的额度。
 
 ```json
 [
-  {"name": "黄焖鸡米饭", "kind": "normal", "desc": "汤汁拌饭，一口一碗"},
-  {"name": "火锅", "kind": "egg", "line": "今天适合加大餐，鸳鸯锅先点上，毛肚七上八下"}
+  {"name": "黄焖鸡米饭", "kind": "normal", "desc": "汤汁拌饭，一口一碗", "tags": ["快餐", "主食", "肉食", "家常菜", "一人食"]},
+  {"name": "火锅", "kind": "egg", "line": "今天适合加大餐，鸳鸯锅先点上，毛肚七上八下", "tags": ["大餐"]}
 ]
 ```
 
@@ -204,10 +212,14 @@ IP 榜：《东方Project》3 位 · 《Fate》2 位 · 《Vtuber》2 位 · 《
 | 键 | 默认 | 说明 |
 |---|---|---|
 | `eat_enable` | true | 开关 |
-| `eat_triggers` | `["吃什么"]` | 触发词，残留 1 字可触发 |
+| `eat_triggers` | `["吃什么"]` | 触发词，残留 1 字可触发；后面可跟分类/菜名（`吃什么 烧烤`） |
 | `eat_enabled_groups` | `[]` | 群白名单，**与找妈妈各自独立** |
 | `eat_daily_limit` | 0 | 0 = 不限次 |
-| `eat_egg_chance` | 0.01 | 大餐彩蛋概率 |
+| `eat_meal_slot_enable` | true | 时段策略：早餐 / 深夜按分类偏好抽 |
+| `eat_late_reminder` | 见 schema | 深夜时段追加的提醒语 |
+| `eat_nomatch_template` | 见 schema | 关键词匹配不到时的提示 |
+| `eat_egg_chance` | 0.0 | 已停用（旧版彩蛋概率，保留兼容） |
+| `eat_egg_daily_max` | 0 | 已停用（旧版彩蛋每日上限） |
 | `eat_image_dir` | plugin_data 下 food_images | 菜品图目录 |
 
 ### 抽二次元老婆
@@ -238,6 +250,7 @@ IP 榜：《东方Project》3 位 · 《Fate》2 位 · 《Vtuber》2 位 · 《
 本插件按 **AGPL-3.0** 发布，与 [AstrBot](https://github.com/AstrBotDevs/AstrBot) 本体保持一致。
 
 - 「找妈妈」玩法的原始灵感来自群里的第三方 bot「爱音 anon 一号机」，本插件是独立重新实现，没有使用其代码。
-- 「吃什么」「抽二次元老婆」为原创实现；后者由本仓库作者早先的独立插件 `astrbot_plugin_animewife_cn` 并入。
+- 「吃什么」的菜单（331 道食物及其中文分类标签）、分类定向抽与时段策略参考了 [astrbot_plugin_eatdrink](https://github.com/Newbie-L/astrbot_plugin_eatdrink)（AGPL-3.0，作者 Cybercat）；定向抽、时段偏好、大餐规则按本插件结构重写，未直接引入其代码。菜品照片来自公开网络（仅作展示，版权归原作者），可用自己的图覆盖 `food_images/`。
+- 「抽二次元老婆」为原创实现，由本仓库作者早先的独立插件 `astrbot_plugin_animewife_cn` 并入。
 
 欢迎提 Issue / PR。
